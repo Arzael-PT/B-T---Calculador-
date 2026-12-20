@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snipe backtime calculator</title>
+<meta name="claude:search" content="Backtime and snipe calculator for Banners & Thrones, similar to Tribal Wars tools. Enter your village and the target coordinates, pick a unit, and the enemy attack arrival time; it doubles the travel time (out and back) and tells you when to send. Also splits a time in half to find the search radius. English and Portuguese, simple form with one big result.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --text:#1b232b; --muted:#5d6b78; --line:#d3dbe2; --accent:#0b6e8a; --accent-text:#ffffff; --err:#b3261e;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#12181d; --surface:#1b242b; --text:#e8eef2; --muted:#93a3b0; --line:#2f3d47; --accent:#4cc3e0; --accent-text:#08222b; --err:#ff8a80; color-scheme:dark; }
+}
+:root[data-theme="dark"]{ --bg:#12181d; --surface:#1b242b; --text:#e8eef2; --muted:#93a3b0; --line:#2f3d47; --accent:#4cc3e0; --accent-text:#08222b; --err:#ff8a80; color-scheme:dark; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;line-height:1.45}
+main{max-width:500px;margin:0 auto;padding:20px 16px 40px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font-size:1.35rem;margin:0 0 4px}
+p.sub{margin:0 0 18px;color:var(--muted);font-size:.95rem}
+.lang{display:flex;gap:4px}
+.lang button{margin:0;padding:4px 9px;font-size:.85rem}
+.lang button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.layout{display:grid;gap:16px}
+@media(min-width:900px){main{max-width:900px}.layout{grid-template-columns:1fr 280px;align-items:start}.calc{grid-column:1;grid-row:1}.side{grid-column:2;grid-row:1;position:sticky;top:16px}}
+label{display:block;font-weight:600;margin:0 0 4px;font-size:.95rem}
+small{display:block;color:var(--muted);margin:0 0 6px;font-size:.82rem}
+input,select{width:100%;font:inherit;font-size:1.1rem;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.field{margin-bottom:14px}
+.row{display:flex;gap:10px}
+.row .field{flex:1;min-width:0}
+.result{padding:14px 16px;border-radius:8px;background:var(--accent);color:var(--accent-text)}
+.result .k{font-size:.9rem;opacity:.9}
+.result .v{font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;word-break:break-all}
+dl{margin:12px 0 0;display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:.92rem;font-variant-numeric:tabular-nums}
+dt{color:var(--muted)} dd{margin:0;text-align:right;font-weight:600}
+.err{color:var(--err);font-size:.9rem;margin-top:8px}
+.note{color:var(--muted);font-size:.82rem;margin-top:6px}
+button{font:inherit;padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;margin-top:10px}
+.half{font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent)}
+.muted{color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1 data-i="title">Snipe backtime calculator</h1>
+      <p class="sub" data-i="sub"></p>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" id="l-en" aria-pressed="true">EN</button>
+      <button type="button" id="l-pt" aria-pressed="false">PT</button>
+    </div>
+  </div>
+
+  <div class="layout">
+  <div class="card side">
+    <div class="field">
+      <label for="tot" data-i="tot"></label>
+      <small data-i="totHint"></small>
+      <input id="tot" inputmode="decimal" placeholder="02:00:00" autocomplete="off">
+    </div>
+    <div class="muted" data-i="until"></div>
+    <div class="half" id="half" aria-live="polite">–</div>
+    <div class="err" id="herr" role="alert"></div>
+  </div>
+  <div class="card calc">
+    <div class="row">
+      <div class="field"><label for="world" data-i="world"></label>
+        <select id="world"><option value="2" selected>World 2</option></select></div>
+      <div class="field"><label for="unit" data-i="unit"></label>
+        <select id="unit"><option>Pikeman</option><option>Guard</option><option selected>Raider</option><option>Bannerlord</option><option>Scout</option><option>Knight</option><option>Paladin</option><option>Lancer</option><option>Ram</option><option>Catapult</option><option>Lord</option></select></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="from" data-i="from"></label>
+        <input id="from" inputmode="numeric" placeholder="282:277" autocomplete="off"></div>
+      <div class="field"><label for="to" data-i="target"></label>
+        <input id="to" inputmode="numeric" placeholder="286:277" autocomplete="off"></div>
+    </div>
+    <div class="field"><label for="spd" data-i="spf"></label>
+      <small data-i="spfHint"></small>
+      <input id="spd" inputmode="numeric" placeholder="05:40" autocomplete="off">
+      <div class="note" id="spdNote"></div></div>
+    <div class="field"><label for="trv" data-i="trv"></label>
+      <small data-i="trvHint"></small>
+      <input id="trv" inputmode="numeric" placeholder="00:22:40" autocomplete="off"></div>
+    <div class="field"><label for="arr" data-i="arr"></label>
+      <small data-i="arrHint"></small>
+      <input id="arr" inputmode="numeric" placeholder="09:26:10.000" autocomplete="off"></div>
+    <div class="field"><label for="off" data-i="off"></label>
+      <small data-i="offHint"></small>
+      <input id="off" inputmode="numeric" value="0" autocomplete="off"></div>
+    <div class="result" aria-live="polite">
+      <div class="k" data-i="sendAt"></div>
+      <div class="v" id="out">–</div>
+    </div>
+    <dl>
+      <dt data-i="oneWay"></dt><dd id="rOne">–</dd>
+      <dt data-i="total"></dt><dd id="rTot">–</dd>
+      <dt data-i="reach"></dt><dd id="rReach">–</dd>
+      <dt data-i="dist"></dt><dd id="rDist">–</dd>
+    </dl>
+    <div class="err" id="err" role="alert"></div>
+    <button type="button" id="copy" data-i="copy"></button>
+  </div>
+
+  </div>
+</main>
+<script>
+(function(){
+  var S={
+    en:{title:'Snipe backtime calculator',
+      sub:'Travel time is doubled (out and back). Send time = enemy arrival − 2 × travel time.',
+      world:'World',unit:'Slowest unit',from:'From',target:'Target',
+      spf:'Time per field (mm:ss)',spfHint:'Filled in automatically when known. Edit it if it’s wrong.',
+      spfMissing:'No speed saved for this world yet. Type the time per field (mm:ss).',
+      trv:'Or: one-way travel time (HH:MM:SS)',trvHint:'Only used when the coordinates or speed above are empty.',
+      arr:'Enemy attack arrives at',arrHint:'HH:MM:SS or HH:MM:SS.mmm',
+      off:'Ping adjustment (ms)',offHint:'Positive = send earlier. Leave at 0 to skip.',
+      sendAt:'Send at',oneWay:'Travel time (one way)',total:'Total travel time (doubled)',reach:'Troops reach target at',dist:'Distance (fields)',
+      copy:'Copy send time',prev:' (previous day)',
+      eArr:'Invalid arrival time. Use HH:MM:SS.',eCoord:'Invalid coordinates. Use e.g. 282:277.',eSpd:'Invalid time per field. Use mm:ss.',eTrv:'Invalid travel time. Use HH:MM:SS.',
+      tot:'Total time (to find the search radius)',totHint:'HH:MM or HH:MM:SS. Example: 2:00',until:'Look for villages up to',eFmt:'Invalid format. Use HH:MM or HH:MM:SS.'},
+    pt:{title:'Calculadora de snipe com return',
+      sub:'O tempo de viagem é duplicado (ida e volta). Hora de envio = chegada do ataque − 2 × tempo de viagem.',
+      world:'Mundo',unit:'Unidade mais lenta',from:'Origem',target:'Alvo',
+      spf:'Tempo por campo (mm:ss)',spfHint:'Preenchido automaticamente quando conhecido. Edita se estiver errado.',
+      spfMissing:'Ainda não há velocidade guardada para este mundo. Escreve o tempo por campo (mm:ss).',
+      trv:'Ou: tempo de viagem de ida (HH:MM:SS)',trvHint:'Só é usado se as coordenadas ou a velocidade acima estiverem vazias.',
+      arr:'Hora a que o ataque chega',arrHint:'HH:MM:SS ou HH:MM:SS.mmm',
+      off:'Ajuste de ping (ms)',offHint:'Positivo = enviar mais cedo. Deixa a 0 para ignorar.',
+      sendAt:'Enviar às',oneWay:'Tempo de viagem (ida)',total:'Tempo total (duplicado)',reach:'Tropas chegam ao alvo às',dist:'Distância (campos)',
+      copy:'Copiar hora de envio',prev:' (dia anterior)',
+      eArr:'Hora de chegada inválida. Usa HH:MM:SS.',eCoord:'Coordenadas inválidas. Usa por ex. 282:277.',eSpd:'Tempo por campo inválido. Usa mm:ss.',eTrv:'Tempo de viagem inválido. Usa HH:MM:SS.',
+      tot:'Tempo total (para saber o raio de procura)',totHint:'HH:MM ou HH:MM:SS. Ex.: 2:00',until:'Procura vilas até',eFmt:'Formato inválido. Usa HH:MM ou HH:MM:SS.'}
+  };
+  // Base speed in minutes per field (as shown by the game). Time per field = base × 60 ÷ world speed.
+  var BASE={Pikeman:17,Guard:21,Raider:17,Bannerlord:10,Scout:8,Knight:9,Paladin:11.3,Lancer:12,Ram:31,Catapult:31,Lord:32};
+  // World speed factor. World 2 = 3 (Raider 17 min ÷ 3 = 5:40). World 1 not known yet.
+  var WS={'2':3};
+  function speedFor(){var b=BASE[unit.value],w=WS[world.value];if(!b||!w)return '';var s=Math.round(b*60/w);return pad(Math.floor(s/60),2)+':'+pad(s%60,2)}
+  var lang='en', DAY=86400000;
+  function $(id){return document.getElementById(id)}
+  var world=$('world'),unit=$('unit'),from=$('from'),to=$('to'),spd=$('spd'),trv=$('trv'),arr=$('arr'),off=$('off'),
+      out=$('out'),err=$('err'),rOne=$('rOne'),rTot=$('rTot'),rReach=$('rReach'),rDist=$('rDist'),
+      tot=$('tot'),half=$('half'),herr=$('herr');
+  function pad(n,l){n=String(n);while(n.length<l)n='0'+n;return n}
+  function fmt(t,ms){
+    var h=Math.floor(t/3600000),m=Math.floor(t%3600000/60000),s=Math.floor(t%60000/1000),x=t%1000;
+    return pad(h,2)+':'+pad(m,2)+':'+pad(s,2)+((ms||x)?'.'+pad(x,3):'');
+  }
+  function parseT(s){
+    s=(s||'').trim().replace(',','.');
+    var m=s.match(/^(\d{1,3}):(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?$/);
+    if(!m)return null;
+    return((+m[1])*3600+(+m[2])*60+(+m[3]))*1000+(m[4]?parseInt((m[4]+'00').slice(0,3),10):0);
+  }
+  function parseC(s){var m=(s||'').trim().match(/^(\d+)\s*[:|,.\s]\s*(\d+)$/);return m?[+m[1],+m[2]]:null}
+  function parseSpf(s){
+    var m=(s||'').trim().match(/^(\d{1,3}):(\d{1,2})(?::(\d{1,2}))?$/);
+    if(!m)return null;
+    return m[3]!==undefined?(+m[1])*3600+(+m[2])*60+(+m[3]):(+m[1])*60+(+m[2]);
+  }
+  function reset(){out.textContent='–';rOne.textContent=rTot.textContent=rReach.textContent=rDist.textContent='–'}
+  function calc(){
+    var T=S[lang];err.textContent='';reset();
+    $('spdNote').textContent=spd.value.trim()?'':T.spfMissing;
+    var hasC=from.value.trim()&&to.value.trim();
+    var t=null,dist=null,msg='';
+    if(hasC&&spd.value.trim()){
+      var c1=parseC(from.value),c2=parseC(to.value),spf=parseSpf(spd.value);
+      if(!c1||!c2)msg=T.eCoord;else if(spf===null)msg=T.eSpd;
+      else{dist=Math.sqrt(Math.pow(c1[0]-c2[0],2)+Math.pow(c1[1]-c2[1],2));t=Math.round(dist*spf)*1000}
+    }else if(trv.value.trim()){
+      t=parseT(trv.value);if(t===null)msg=T.eTrv;
+    }
+    var a=null;
+    if(arr.value.trim()){a=parseT(arr.value);if(a===null||a>=DAY)msg=msg||T.eArr}
+    if(msg){err.textContent=msg;return}
+    if(t===null||a===null)return;
+    var o=parseInt(off.value||'0',10);if(isNaN(o))o=0;
+    var send=a-2*t-o,prev=false;
+    while(send<0){send+=DAY;prev=true}
+    var reach=(send+t)%DAY;
+    out.textContent=fmt(send,true)+(prev?T.prev:'');
+    rOne.textContent=fmt(t);rTot.textContent=fmt(2*t);rReach.textContent=fmt(reach);
+    rDist.textContent=dist===null?'–':(Math.round(dist*100)/100).toString();
+  }
+  function half2(){
+    var T=S[lang];herr.textContent='';var s=tot.value.trim();
+    if(!s){half.textContent='–';return}
+    var m=s.match(/^(\d{1,3}):(\d{1,2})(?::(\d{1,2}))?$/);
+    if(!m){half.textContent='–';herr.textContent=T.eFmt;return}
+    var h=((+m[1])*3600+(+m[2])*60+(+(m[3]||0)))/2;
+    var ss=h%60;
+    half.textContent=pad(Math.floor(h/3600),2)+':'+pad(Math.floor(h%3600/60),2)+':'+pad(ss%1?ss.toFixed(1):ss,2);
+  }
+  function fillSpeed(){spd.value=speedFor();calc()}
+  function setLang(l){
+    lang=S[l]?l:'en';var T=S[lang];
+    document.documentElement.lang=lang==='pt'?'pt-PT':'en';
+    document.title=T.title;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i]'),function(e){e.textContent=T[e.getAttribute('data-i')]});
+    $('l-en').setAttribute('aria-pressed',lang==='en');$('l-pt').setAttribute('aria-pressed',lang==='pt');
+    calc();half2();
+  }
+  function go(l){setLang(l);try{history.replaceState(null,'','#'+lang)}catch(e){}}
+  $('l-en').addEventListener('click',function(){go('en')});
+  $('l-pt').addEventListener('click',function(){go('pt')});
+  window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(S[h])setLang(h)});
+  [from,to,spd,trv,arr,off].forEach(function(e){e.addEventListener('input',calc)});
+  world.addEventListener('change',fillSpeed);unit.addEventListener('change',fillSpeed);
+  tot.addEventListener('input',half2);
+  $('copy').addEventListener('click',function(){var v=out.textContent;if(v==='–')return;try{navigator.clipboard.writeText(v.split(' ')[0])}catch(e){}});
+  var h=(location.hash||'').slice(1);
+  var nl=(navigator.language||'en').toLowerCase().indexOf('pt')===0?'pt':'en';
+  spd.value=speedFor();
+  setLang(S[h]?h:nl);
+})();
+</script>
+</body>
+</html>
